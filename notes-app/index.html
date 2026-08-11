@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#2563eb">
+<title>随手记</title>
+<style>
+:root {
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --danger: #ef4444;
+  --danger-bg: #fef2f2;
+  --bg: #f5f5f5;
+  --card: #fff;
+  --text: #1e293b;
+  --text-secondary: #64748b;
+  --text-light: #94a3b8;
+  --border: #e2e8f0;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08);
+  --radius: 12px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; }
+body {
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans SC",sans-serif;
+  font-size:15px;
+  color:var(--text);
+  background:var(--bg);
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+#app { max-width:480px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; }
+
+/* ====== Page container ====== */
+.page { display:none; flex-direction:column; flex:1; }
+.page.active { display:flex; }
+
+/* ====== Navbar ====== */
+.navbar {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:12px 16px; padding-top:max(12px, env(safe-area-inset-top));
+  background:var(--card); border-bottom:1px solid var(--border);
+  position:sticky; top:0; z-index:100; gap:12px; min-height:52px;
+}
+.navbar .title { font-size:17px; font-weight:600; color:var(--text); flex:1; text-align:center; }
+.navbar .btn-back {
+  background:none; border:none; font-size:22px; color:var(--primary);
+  cursor:pointer; padding:4px 0; line-height:1; width:36px; text-align:left;
+}
+.navbar .btn-action {
+  background:none; border:none; font-size:15px; color:var(--primary);
+  font-weight:600; cursor:pointer; padding:6px 8px; white-space:nowrap;
+}
+.navbar .btn-danger { color:var(--danger); }
+
+/* ====== Search ====== */
+.search-bar { padding:10px 16px; position:sticky; top:52px; z-index:99; background:var(--bg); }
+.search-bar input {
+  width:100%; padding:10px 14px 10px 36px; border:1px solid var(--border);
+  border-radius:24px; font-size:15px; background:var(--card); outline:none;
+  transition:border-color 0.2s;
+}
+.search-bar input:focus { border-color:var(--primary); }
+.search-wrap { position:relative; }
+.search-icon {
+  position:absolute; left:12px; top:50%; transform:translateY(-50%);
+  color:var(--text-light); font-size:16px; pointer-events:none;
+}
+
+/* ====== Note list ====== */
+.note-list { flex:1; padding:0 12px 80px; overflow-y:auto; }
+.note-card {
+  background:var(--card); border-radius:var(--radius); padding:14px;
+  margin-bottom:10px; box-shadow:var(--shadow); cursor:pointer;
+  display:flex; gap:12px; transition:transform 0.15s; position:relative;
+}
+.note-card:active { transform:scale(0.98); }
+.note-card .card-thumb {
+  width:60px; height:60px; border-radius:8px; background:var(--border);
+  flex-shrink:0; object-fit:cover; display:flex; align-items:center;
+  justify-content:center; color:var(--text-light); font-size:24px;
+}
+.note-card .card-body { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; }
+.note-card .card-title { font-size:16px; font-weight:600; margin-bottom:4px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.note-card .card-preview { font-size:13px; color:var(--text-secondary);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:4px; }
+.note-card .card-time { font-size:12px; color:var(--text-light); }
+
+.empty-state {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:80px 20px; text-align:center; color:var(--text-light);
+}
+.empty-state .empty-icon { font-size:56px; margin-bottom:16px; }
+.empty-state p { font-size:15px; line-height:1.6; }
+
+/* ====== FAB ====== */
+.fab {
+  position:fixed; bottom:max(24px, calc(24px + var(--safe-bottom)));
+  right:max(16px, calc(50% - 480px + 16px)); z-index:200;
+}
+.fab button {
+  width:56px; height:56px; border-radius:50%; border:none;
+  background:var(--primary); color:#fff; font-size:28px; cursor:pointer;
+  box-shadow:0 4px 12px rgba(37,99,235,0.4);
+  display:flex; align-items:center; justify-content:center;
+  transition:transform 0.2s, box-shadow 0.2s;
+}
+.fab button:active { transform:scale(0.92); box-shadow:0 2px 8px rgba(37,99,235,0.3); }
+
+/* ====== Editor ====== */
+.editor-body { flex:1; padding:12px 16px 24px; overflow-y:auto; display:flex; flex-direction:column; gap:14px; }
+.editor-body input[name="title"] {
+  width:100%; padding:12px 0; border:none; border-bottom:2px solid var(--border);
+  font-size:20px; font-weight:600; outline:none; background:transparent;
+  transition:border-color 0.2s;
+}
+.editor-body input[name="title"]:focus { border-bottom-color:var(--primary); }
+.editor-body textarea {
+  width:100%; flex:1; border:none; outline:none; font-size:16px;
+  line-height:1.7; resize:none; min-height:180px;
+  background:transparent; font-family:inherit;
+}
+.editor-body textarea::placeholder { color:var(--text-light); }
+
+.image-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.image-grid .img-item {
+  position:relative; aspect-ratio:1; border-radius:8px; overflow:hidden;
+  background:var(--border);
+}
+.image-grid .img-item img { width:100%; height:100%; object-fit:cover; }
+.image-grid .img-item .btn-remove {
+  position:absolute; top:4px; right:4px; width:24px; height:24px;
+  border-radius:50%; background:rgba(0,0,0,0.55); color:#fff;
+  border:none; font-size:14px; cursor:pointer; display:flex;
+  align-items:center; justify-content:center; line-height:1;
+}
+.image-actions { display:flex; gap:10px; }
+.image-actions button {
+  flex:1; padding:12px; border:1.5px dashed var(--border); border-radius:var(--radius);
+  background:var(--card); font-size:14px; color:var(--text-secondary); cursor:pointer;
+  display:flex; align-items:center; justify-content:center; gap:6px;
+  transition:border-color 0.2s, color 0.2s;
+}
+.image-actions button:active { border-color:var(--primary); color:var(--primary); }
+
+/* ====== Viewer ====== */
+.viewer-body { flex:1; padding:16px; overflow-y:auto; }
+.viewer-body .viewer-title { font-size:22px; font-weight:700; margin-bottom:6px; line-height:1.4; }
+.viewer-body .viewer-time { font-size:13px; color:var(--text-light); margin-bottom:18px; }
+.viewer-body .viewer-text { font-size:16px; line-height:1.8; white-space:pre-wrap; margin-bottom:20px; color:var(--text); }
+.viewer-body .viewer-images { display:flex; flex-direction:column; gap:10px; }
+.viewer-body .viewer-images img {
+  width:100%; border-radius:var(--radius); cursor:pointer; display:block;
+}
+
+/* ====== Image fullscreen modal ====== */
+.modal-overlay {
+  display:none; position:fixed; inset:0; background:rgba(0,0,0,0.92);
+  z-index:999; align-items:center; justify-content:center;
+}
+.modal-overlay.active { display:flex; }
+.modal-overlay img { max-width:95vw; max-height:95vh; object-fit:contain; border-radius:4px; }
+.modal-overlay .modal-close {
+  position:absolute; top:max(16px, env(safe-area-inset-top)); right:16px;
+  width:36px; height:36px; border-radius:50%; background:rgba(255,255,255,0.2);
+  color:#fff; border:none; font-size:20px; cursor:pointer; display:flex;
+  align-items:center; justify-content:center;
+}
+
+/* ====== Toast ====== */
+.toast {
+  position:fixed; bottom:max(80px, calc(80px + var(--safe-bottom)));
+  left:50%; transform:translateX(-50%); background:#1e293b; color:#fff;
+  padding:10px 20px; border-radius:20px; font-size:14px; z-index:1000;
+  opacity:0; transition:opacity 0.3s; pointer-events:none; white-space:nowrap;
+}
+.toast.show { opacity:1; }
+
+/* ====== Confirm dialog ====== */
+.confirm-overlay {
+  display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45);
+  z-index:998; align-items:center; justify-content:center; padding:20px;
+}
+.confirm-overlay.active { display:flex; }
+.confirm-dialog {
+  background:var(--card); border-radius:16px; padding:24px 20px 16px;
+  max-width:300px; width:100%; text-align:center;
+}
+.confirm-dialog p { font-size:16px; margin-bottom:20px; line-height:1.5; }
+.confirm-actions { display:flex; gap:10px; }
+.confirm-actions button {
+  flex:1; padding:11px; border-radius:10px; border:none; font-size:15px;
+  font-weight:600; cursor:pointer; transition:opacity 0.15s;
+}
+.confirm-actions button:active { opacity:0.7; }
+.confirm-actions .btn-cancel { background:var(--bg); color:var(--text); }
+.confirm-actions .btn-confirm { background:var(--danger); color:#fff; }
+
+/* ====== Responsive ====== */
+@media (min-width:768px) {
+  .note-list { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .note-card { margin-bottom:0; }
+  .fab { right:max(24px, calc(50% - 480px + 24px)); }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- ========== LIST PAGE ========== -->
+  <div class="page active" id="page-list">
+    <div class="navbar">
+      <div class="title">随手记</div>
+    </div>
+    <div class="search-bar">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="search-input" placeholder="搜索笔记..." autocomplete="off">
+      </div>
+    </div>
+    <div class="note-list" id="note-list"></div>
+    <div class="fab"><button id="btn-new" title="新建笔记">＋</button></div>
+  </div>
+
+  <!-- ========== EDITOR PAGE ========== -->
+  <div class="page" id="page-editor">
+    <div class="navbar">
+      <button class="btn-back" id="btn-editor-back">←</button>
+      <div class="title" id="editor-title-label">新建笔记</div>
+      <button class="btn-action" id="btn-save">保存</button>
+    </div>
+    <div class="editor-body">
+      <input type="text" name="title" placeholder="标题" maxlength="200" id="edit-title">
+      <textarea placeholder="写点什么..." id="edit-body"></textarea>
+      <div class="image-grid" id="edit-images"></div>
+      <div class="image-actions" id="edit-image-actions">
+        <button id="btn-camera">📷 拍照</button>
+        <button id="btn-gallery">🖼 相册</button>
+      </div>
+      <input type="file" id="file-camera" accept="image/*" capture="environment" style="display:none">
+      <input type="file" id="file-gallery" accept="image/*" style="display:none">
+    </div>
+  </div>
+
+  <!-- ========== VIEWER PAGE ========== -->
+  <div class="page" id="page-viewer">
+    <div class="navbar">
+      <button class="btn-back" id="btn-viewer-back">←</button>
+      <div class="title">笔记详情</div>
+      <div>
+        <button class="btn-action" id="btn-viewer-edit">编辑</button>
+        <button class="btn-action btn-danger" id="btn-viewer-delete">删除</button>
+      </div>
+    </div>
+    <div class="viewer-body" id="viewer-content"></div>
+  </div>
+</div>
+
+<!-- Image fullscreen modal -->
+<div class="modal-overlay" id="image-modal">
+  <button class="modal-close" id="modal-close">✕</button>
+  <img id="modal-image" src="" alt="预览图">
+</div>
+
+<!-- Confirm dialog -->
+<div class="confirm-overlay" id="confirm-dialog">
+  <div class="confirm-dialog">
+    <p id="confirm-msg">确定要删除这条笔记吗？</p>
+    <div class="confirm-actions">
+      <button class="btn-cancel" id="confirm-cancel">取消</button>
+      <button class="btn-confirm" id="confirm-ok">删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ========== DATA STORE ==========
+const STORAGE_KEY = 'notes_app_data';
+
+function getNotes() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw).notes || [] : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveNotes(notes) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ notes }));
+  } catch (e) {
+    showToast('存储空间不足，请清理旧笔记');
+  }
+}
+
+function findNote(id) {
+  return getNotes().find(n => n.id === id);
+}
+
+function createNote(title, body, images) {
+  const notes = getNotes();
+  const note = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    title: title.trim(),
+    body: body.trim(),
+    images: images || [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+  notes.unshift(note);
+  saveNotes(notes);
+  return note;
+}
+
+function updateNote(id, data) {
+  const notes = getNotes();
+  const idx = notes.findIndex(n => n.id === id);
+  if (idx === -1) return null;
+  Object.assign(notes[idx], data, { updatedAt: new Date().toISOString() });
+  saveNotes(notes);
+  return notes[idx];
+}
+
+function deleteNote(id) {
+  const notes = getNotes().filter(n => n.id !== id);
+  saveNotes(notes);
+}
+
+// ========== IMAGE COMPRESSION ==========
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const maxW = 800;
+        let w = img.width, h = img.height;
+        if (w > maxW) {
+          h = Math.round(h * maxW / w);
+          w = maxW;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.7));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// ========== TOAST ==========
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ========== CONFIRM DIALOG ==========
+let confirmCallback = null;
+function showConfirm(msg, cb) {
+  document.getElementById('confirm-msg').textContent = msg;
+  document.getElementById('confirm-dialog').classList.add('active');
+  confirmCallback = cb;
+}
+function hideConfirm() {
+  document.getElementById('confirm-dialog').classList.remove('active');
+  confirmCallback = null;
+}
+
+// ========== IMAGE MODAL ==========
+function showImageModal(src) {
+  document.getElementById('modal-image').src = src;
+  document.getElementById('image-modal').classList.add('active');
+}
+function hideImageModal() {
+  document.getElementById('image-modal').classList.remove('active');
+}
+
+// ========== FORMAT TIME ==========
+function formatTime(iso) {
+  const d = new Date(iso);
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const time = pad(d.getHours()) + ':' + pad(d.getMinutes());
+
+  if (d.toDateString() === now.toDateString()) return '今天 ' + time;
+
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (d.toDateString() === yesterday.toDateString()) return '昨天 ' + time;
+
+  if (d.getFullYear() === now.getFullYear()) {
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + time;
+  }
+
+  return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+}
+
+// ========== ROUTER ==========
+let currentEditId = null;
+
+function switchPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const target = document.getElementById('page-' + name);
+  if (target) target.classList.add('active');
+}
+
+function navigate(hash) {
+  if (!hash || hash === '#list') {
+    switchPage('list');
+    renderList();
+  } else if (hash === '#new') {
+    switchPage('editor');
+    currentEditId = null;
+    renderEditor();
+  } else if (hash.startsWith('#edit/')) {
+    switchPage('editor');
+    currentEditId = hash.slice(6);
+    renderEditor(currentEditId);
+  } else if (hash.startsWith('#view/')) {
+    switchPage('viewer');
+    renderViewer(hash.slice(6));
+  } else {
+    window.location.hash = '#list';
+  }
+}
+
+window.addEventListener('hashchange', () => navigate(window.location.hash));
+
+// ========== LIST PAGE ==========
+function renderList(filter) {
+  filter = filter || document.getElementById('search-input').value.toLowerCase().trim();
+  const container = document.getElementById('note-list');
+  const notes = getNotes();
+
+  if (notes.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">📝</div>
+        <p>还没有笔记<br>点击右下角 <b>＋</b> 开始记录</p>
+      </div>`;
+    return;
+  }
+
+  const filtered = filter
+    ? notes.filter(n =>
+        n.title.toLowerCase().includes(filter) ||
+        n.body.toLowerCase().includes(filter))
+    : notes;
+
+  if (filtered.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <p>没有找到匹配的笔记</p>
+      </div>`;
+    return;
+  }
+
+  container.innerHTML = filtered.map(n => {
+    const preview = n.body || '暂无内容';
+    const hasImage = n.images && n.images.length > 0;
+    const thumb = hasImage
+      ? `<img class="card-thumb" src="${escHtml(n.images[0])}" alt="">`
+      : `<div class="card-thumb">📄</div>`;
+
+    return `
+      <div class="note-card" data-id="${n.id}">
+        ${thumb}
+        <div class="card-body" onclick="window.location.hash='#view/${n.id}'">
+          <div class="card-title">${escHtml(n.title) || '无标题'}</div>
+          <div class="card-preview">${escHtml(preview.slice(0, 50))}</div>
+          <div class="card-time">${formatTime(n.createdAt)}</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  // Long press to delete on card (excluding thumbnail area)
+  let longPressTimer;
+  container.querySelectorAll('.note-card').forEach(card => {
+    card.addEventListener('touchstart', function(e) {
+      longPressTimer = setTimeout(() => {
+        const id = this.dataset.id;
+        showConfirm('确定要删除这条笔记吗？', () => {
+          deleteNote(id);
+          renderList();
+          showToast('笔记已删除');
+        });
+      }, 600);
+    });
+    card.addEventListener('touchend', () => clearTimeout(longPressTimer));
+    card.addEventListener('touchmove', () => clearTimeout(longPressTimer));
+  });
+}
+
+function escHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ========== EDITOR PAGE ==========
+function renderEditor(id) {
+  const titleLabel = document.getElementById('editor-title-label');
+  const titleInput = document.getElementById('edit-title');
+  const bodyInput = document.getElementById('edit-body');
+  const imageGrid = document.getElementById('edit-images');
+  const imageActions = document.getElementById('edit-image-actions');
+
+  if (id) {
+    const note = findNote(id);
+    if (!note) { navigate('#list'); return; }
+    titleLabel.textContent = '编辑笔记';
+    titleInput.value = note.title;
+    bodyInput.value = note.body;
+    renderEditImages(note.images || []);
+    imageActions.style.display = (note.images || []).length < 9 ? 'flex' : 'none';
+  } else {
+    titleLabel.textContent = '新建笔记';
+    titleInput.value = '';
+    bodyInput.value = '';
+    renderEditImages([]);
+    imageActions.style.display = 'flex';
+  }
+}
+
+let editTempImages = [];
+function renderEditImages(images) {
+  editTempImages = [...images];
+  const grid = document.getElementById('edit-images');
+  const actions = document.getElementById('edit-image-actions');
+
+  grid.innerHTML = editTempImages.map((img, i) => `
+    <div class="img-item">
+      <img src="${img}" alt="图片${i+1}">
+      <button class="btn-remove" data-idx="${i}">✕</button>
+    </div>
+  `).join('');
+
+  grid.querySelectorAll('.btn-remove').forEach(btn => {
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      const idx = parseInt(this.dataset.idx);
+      editTempImages.splice(idx, 1);
+      renderEditImages(editTempImages);
+    });
+  });
+
+  actions.style.display = editTempImages.length >= 9 ? 'none' : 'flex';
+}
+
+function addImage(file) {
+  if (!file) return;
+  if (editTempImages.length >= 9) {
+    showToast('最多添加 9 张图片');
+    return;
+  }
+  compressImage(file).then(b64 => {
+    editTempImages.push(b64);
+    renderEditImages(editTempImages);
+    showToast('图片已添加');
+  }).catch(() => showToast('图片处理失败'));
+}
+
+// ========== VIEWER PAGE ==========
+function renderViewer(id) {
+  const note = findNote(id);
+  if (!note) { navigate('#list'); return; }
+
+  const container = document.getElementById('viewer-content');
+
+  let imagesHtml = '';
+  if (note.images && note.images.length > 0) {
+    imagesHtml = '<div class="viewer-images">' +
+      note.images.map(img =>
+        `<img src="${img}" alt="" onclick="showImageModal('${img}')">`
+      ).join('') +
+      '</div>';
+  }
+
+  container.innerHTML = `
+    <div class="viewer-title">${escHtml(note.title) || '无标题'}</div>
+    <div class="viewer-time">${formatTime(note.createdAt)}</div>
+    <div class="viewer-text">${escHtml(note.body) || '暂无内容'}</div>
+    ${imagesHtml}
+  `;
+}
+
+// ========== SAVE ==========
+function saveCurrentNote() {
+  const title = document.getElementById('edit-title').value.trim();
+  const body = document.getElementById('edit-body').value.trim();
+
+  if (!title && !body && editTempImages.length === 0) {
+    showToast('请至少填写标题、正文或添加图片');
+    return;
+  }
+
+  if (currentEditId) {
+    updateNote(currentEditId, { title, body, images: editTempImages });
+    showToast('笔记已更新');
+    navigate('#view/' + currentEditId);
+  } else {
+    const note = createNote(title, body, editTempImages);
+    showToast('笔记已保存');
+    navigate('#view/' + note.id);
+  }
+}
+
+// ========== EVENT BINDINGS ==========
+document.getElementById('btn-new').addEventListener('click', () => {
+  window.location.hash = '#new';
+});
+
+document.getElementById('btn-editor-back').addEventListener('click', () => {
+  if (currentEditId) {
+    navigate('#view/' + currentEditId);
+  } else {
+    navigate('#list');
+  }
+});
+
+document.getElementById('btn-save').addEventListener('click', saveCurrentNote);
+
+document.getElementById('search-input').addEventListener('input', () => {
+  const filter = document.getElementById('search-input').value;
+  renderList(filter);
+});
+
+// Viewer actions
+document.getElementById('btn-viewer-back').addEventListener('click', () => {
+  navigate('#list');
+});
+
+document.getElementById('btn-viewer-edit').addEventListener('click', () => {
+  const hash = window.location.hash;
+  if (hash.startsWith('#view/')) {
+    const id = hash.slice(6);
+    window.location.hash = '#edit/' + id;
+  }
+});
+
+document.getElementById('btn-viewer-delete').addEventListener('click', () => {
+  const hash = window.location.hash;
+  if (!hash.startsWith('#view/')) return;
+  const id = hash.slice(6);
+  showConfirm('确定要删除这条笔记吗？删除后无法恢复。', () => {
+    deleteNote(id);
+    showToast('笔记已删除');
+    navigate('#list');
+  });
+});
+
+// Image upload
+document.getElementById('btn-camera').addEventListener('click', () => {
+  document.getElementById('file-camera').click();
+});
+document.getElementById('btn-gallery').addEventListener('click', () => {
+  document.getElementById('file-gallery').click();
+});
+document.getElementById('file-camera').addEventListener('change', function() {
+  addImage(this.files[0]);
+  this.value = '';
+});
+document.getElementById('file-gallery').addEventListener('change', function() {
+  addImage(this.files[0]);
+  this.value = '';
+});
+
+// Modal
+document.getElementById('modal-close').addEventListener('click', hideImageModal);
+document.getElementById('image-modal').addEventListener('click', function(e) {
+  if (e.target === this) hideImageModal();
+});
+
+// Confirm
+document.getElementById('confirm-cancel').addEventListener('click', hideConfirm);
+document.getElementById('confirm-ok').addEventListener('click', () => {
+  if (confirmCallback) confirmCallback();
+  hideConfirm();
+});
+
+// ========== INIT ==========
+navigate(window.location.hash || '#list');
+</script>
+</body>
+</html>
